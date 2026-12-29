@@ -1,0 +1,230 @@
+# Cofre RH
+
+API de gestão de funcionários e folha de pagamento, construída com Java e Spring Boot, com foco em **Segurança de Aplicações (AppSec)**.
+
+O projeto simula um sistema de RH com dados sensíveis (cadastro de funcionários e holerites). Esse contexto permite demonstrar, de forma prática, controles de segurança comuns em sistemas reais: autenticação forte, autorização por perfil e por dono do registro, proteção contra abuso de login, validação de entrada e rastreabilidade de decisões técnicas.
+
+> **Status:** base do projeto (Semana 1 do cronograma). A API de funcionários e holerites já roda localmente; os controles de autenticação/autorização serão implementados nas próximas etapas.
+
+## Objetivos do projeto
+
+- Construir uma API Java/Spring Boot com boas práticas de segurança desde a base.
+- Demonstrar raciocínio de AppSec, não apenas código funcionando.
+- Documentar controles, riscos, decisões e limites de forma transparente.
+- Evoluir o projeto em etapas pequenas, com testes e evidências.
+
+## O que já existe (Semana 1)
+
+- Projeto Spring Boot (Java 21, Maven).
+- PostgreSQL via Docker Compose.
+- Migrações de banco com Flyway.
+- Entidades e API inicial de funcionários e holerites.
+- Dados fictícios para desenvolvimento local.
+- Configuração por variáveis de ambiente (sem segredos no repositório).
+- Tratamento de erros sem exposição de stack trace.
+
+## Roadmap (nível júnior)
+
+| Semana | Foco | Entrega prevista | Status |
+|---|---|---|---|
+| 1 | Base | Projeto, PostgreSQL, Flyway, entidades, dados fictícios e segredos em variáveis de ambiente | Concluída (base) |
+| 2 | Autenticação | Senhas com Argon2/BCrypt, login com JWT, refresh token rotativo e logout | Planejada |
+| 3 | Proteção do login | MFA com TOTP, bloqueio por tentativas e rate limiting | Planejada |
+| 4 | Autorização | Perfis admin/RH/gestor/funcionário, regra por dono do registro e matriz de permissões | Planejada |
+| 5 | Endurecimento e testes | Validação, erros seguros, headers de segurança e testes de acesso indevido | Planejada |
+| 6 | Front e apresentação | Telas de login/MFA/holerite, README final, diagrama e vídeo de demonstração | Planejada |
+
+## Arquitetura (base atual)
+
+```text
+Cliente (HTTP)
+   |
+   v
+Controllers (API REST)
+   |
+   v
+Services (regras de negócio)
+   |
+   v
+Repositories (Spring Data JPA)
+   |
+   v
+PostgreSQL (Docker) + Flyway (migrações)
+```
+
+### Estrutura do projeto
+
+```text
+src/main/java/com/cofrerh/api
+├── controller/   # Endpoints REST
+├── service/      # Regras de negócio
+├── repository/   # Acesso a dados (JPA)
+├── model/        # Entidades
+├── dto/          # Contratos de entrada/saída
+└── exception/    # Erros de negócio e handler global
+
+src/main/resources
+├── application.yml
+└── db/migration/ # Scripts Flyway (schema + seed)
+```
+
+## Como executar localmente
+
+### Pré-requisitos
+
+- Java 21
+- Maven 3.9+
+- Docker e Docker Compose
+
+### 1) Configurar variáveis de ambiente
+
+Copie o arquivo de exemplo e ajuste a senha local:
+
+```bash
+cp .env.example .env
+```
+
+No Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edite o `.env` e defina uma senha para o banco. O `docker-compose.yml` exige `POSTGRES_PASSWORD`.
+
+### 2) Subir o PostgreSQL
+
+```bash
+docker compose --env-file .env up -d
+```
+
+### 3) Rodar a API
+
+Linux/macOS:
+
+```bash
+export $(grep -v '^#' .env | xargs)
+./mvnw spring-boot:run
+```
+
+Windows PowerShell (sessão atual):
+
+```powershell
+Get-Content .env | Where-Object { $_ -and $_ -notmatch '^#' } | ForEach-Object {
+  $name, $value = $_ -split '=', 2
+  [System.Environment]::SetEnvironmentVariable($name, $value, 'Process')
+}
+mvn spring-boot:run
+```
+
+A API sobe por padrão em `http://localhost:8080`.
+
+### 4) Verificação rápida
+
+```bash
+curl http://localhost:8080/actuator/health
+curl http://localhost:8080/api/employees
+```
+
+## Endpoints da base
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/employees` | Lista funcionários |
+| GET | `/api/employees/{id}` | Busca funcionário por ID |
+| POST | `/api/employees` | Cadastra funcionário |
+| PUT | `/api/employees/{id}` | Atualiza funcionário |
+| DELETE | `/api/employees/{id}` | Remove funcionário |
+| GET | `/api/employees/{id}/payrolls` | Lista holerites do funcionário |
+| GET | `/api/payrolls/{id}` | Busca holerite por ID |
+| GET | `/actuator/health` | Health check |
+
+### Exemplo de criação de funcionário
+
+```bash
+curl -X POST http://localhost:8080/api/employees \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Marina Alves",
+    "email": "marina.alves@cofrerh.local",
+    "cpf": "000.000.006-04",
+    "department": "Financeiro",
+    "position": "Assistente",
+    "hireDate": "2024-05-02",
+    "status": "ACTIVE"
+  }'
+```
+
+## Modelo de dados (base)
+
+### `employees`
+- Dados cadastrais: nome, e-mail, CPF, departamento, cargo, data de admissão.
+- `status` controlado (`ACTIVE` / `INACTIVE`).
+- E-mail e CPF únicos.
+
+### `payrolls`
+- Holerite mensal vinculado a um funcionário.
+- Competência (`reference_month`), salário bruto, descontos, líquido e data de pagamento.
+- Restrição de unicidade por funcionário + competência.
+
+Os dados carregados pelo Flyway são **fictícios** e existem apenas para desenvolvimento local.
+
+## Decisões de segurança já aplicadas
+
+| Decisão | Por quê | Risco reduzido |
+|---|---|---|
+| Segredos fora do código (`.env`, variáveis de ambiente) | Evita vazar credenciais no Git e facilita configuração por ambiente | Exposição de segredos (OWASP A02/A05) |
+| `.env` ignorado e `.env.example` versionado | Documenta configuração sem publicar valores reais | Vazamento acidental de credenciais |
+| Validação de entrada com Bean Validation | Rejeita dados inválidos cedo e padroniza contratos | Entrada malformada/injeção de dados inconsistentes (OWASP A03) |
+| Erros sem stack trace para o cliente | Evita expor detalhes internos da aplicação | Exposição de informação sensível (OWASP A05) |
+| `ddl-auto: validate` + Flyway | O schema é controlado por migrações, não gerado automaticamente | Mudanças acidentais de schema/configuração insegura |
+| Usuário/senha do banco obrigatórios por ambiente | Evita credenciais hardcoded no código | Credenciais embutidas (OWASP A07/A05) |
+| Dependência `spring-boot-starter-validation` | Validação declarativa nos DTOs de entrada | Dados inválidos chegando à regra de negócio |
+
+## Mapeamento inicial: controles x OWASP Top 10
+
+> Mapeamento inicial da base. Será expandido conforme autenticação, autorização e pipeline forem implementados.
+
+| Controle | Status | OWASP Top 10 (2021) | Observação |
+|---|---|---|---|
+| Segredos em variáveis de ambiente / sem senha hardcoded | Implementado (base) | A05 Security Misconfiguration, A07 Identification and Authentication Failures | `.env` fora do Git; `.env.example` sem segredo real |
+| Validação de entrada (DTO + Bean Validation) | Implementado (base) | A03 Injection, A04 Insecure Design | Primeira camada; regras de negócio complementam |
+| Respostas de erro sem detalhes internos | Implementado (base) | A05 Security Misconfiguration | Handler global retorna mensagens seguras |
+| Migrações versionadas (Flyway) | Implementado (base) | A05 Security Misconfiguration | Mudanças de schema rastreáveis |
+| Senhas com Argon2/BCrypt | Planejado | A02 Cryptographic Failures, A07 Identification and Authentication Failures | Semana 2 |
+| JWT + refresh token rotativo | Planejado | A07 Identification and Authentication Failures | Semana 2 |
+| MFA (TOTP) | Planejado | A07 Identification and Authentication Failures | Semana 3 |
+| Bloqueio por tentativas + rate limiting | Planejado | A07 Identification and Authentication Failures | Semana 3 |
+| Controle de acesso por perfil e dono do registro | Planejado | A01 Broken Access Control | Semana 4 (foco principal) |
+| Headers de segurança | Planejado | A05 Security Misconfiguration | Semana 5 |
+| Testes automatizados de acesso indevido | Planejado | A01 Broken Access Control | Semanas 4/5 |
+| Pipeline DevSecOps (SAST/SCA/segredos) | Planejado | A06 Vulnerable and Outdated Components, A05 Security Misconfiguration | Após base de segurança |
+
+## Limites conhecidos (intencionais nesta etapa)
+
+- **Sem autenticação/autorização ainda:** a API está aberta para facilitar a construção da base. Esse é o principal risco atual e será tratado nas Semanas 2 a 4.
+- **Sem paginação/filtros avançados:** a listagem é simples para manter a base pequena.
+- **Sem front-end:** foco inicial na API e nos controles de segurança.
+- **Sem pipeline DevSecOps ainda:** será adicionado após a base de autenticação/autorização.
+- **Dados fictícios:** CPFs, nomes e salários são exemplos; não usar dados reais.
+
+## Próximos passos
+
+1. Implementar cadastro de credenciais com hash seguro (Argon2/BCrypt).
+2. Adicionar login com JWT e refresh token rotativo.
+3. Criar testes de autenticação (token inválido, expirado, refresh reutilizado).
+4. Implementar MFA (TOTP) e proteções contra força bruta.
+5. Fechar autorização por perfil e por dono do registro (anti-IDOR).
+
+## Como este projeto será avaliado (critério pessoal)
+
+O objetivo não é apenas "ter endpoints". O repositório deve mostrar:
+
+- quais riscos foram considerados;
+- qual controle foi aplicado;
+- como o controle foi testado;
+- o que ainda falta e por quê.
+
+## Aviso
+
+Este projeto é para estudo/portfólio. Não publique dados reais, segredos ou vulnerabilidades de sistemas em produção. Os relatórios de falha previstos no cronograma devem ser feitos apenas neste repositório de estudo, em branches separadas.

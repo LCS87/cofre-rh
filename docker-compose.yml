@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cofrerh-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cofrerh}
+      POSTGRES_USER: ${POSTGRES_USER:-cofrerh}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no arquivo .env}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - cofrerh_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cofrerh} -d ${POSTGRES_DB:-cofrerh}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  cofrerh_pgdata:
