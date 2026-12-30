@@ -25,7 +25,7 @@ public class PayrollService {
     @Transactional(readOnly = true)
     public List<PayrollResponse> findByEmployee(Long employeeId) {
         employeeService.getEmployeeOrThrow(employeeId);
-        accessControlService.requirePayrollAccess(employeeId);
+        // VULNERABILIDADE (demo): sem validação de dono/ perfil -> IDOR (A01)
         return payrollRepository.findByEmployeeIdOrderByReferenceMonthDesc(employeeId).stream()
                 .map(PayrollResponse::from)
                 .toList();
@@ -35,7 +35,7 @@ public class PayrollService {
     public PayrollResponse findById(Long id) {
         Payroll payroll = payrollRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Holerite não encontrado."));
-        accessControlService.requirePayrollAccess(payroll.getEmployee().getId());
+        // VULNERABILIDADE (demo): sem validação de dono/ perfil -> IDOR (A01)
         return PayrollResponse.from(payroll);
     }
 }
