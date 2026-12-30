@@ -32,10 +32,30 @@ Registro das decisões de segurança tomadas durante o desenvolvimento. O objeti
 - **Risco reduzido:** exposição de dados pessoais reais.
 - **Evidência:** `V2__seed_fake_data.sql`.
 
+## Semana 2 — Modelagem de credenciais e hash (itens 1 e 2)
+
+### 6. Modelagem de credenciais separada de funcionário
+- **Decisão:** criar tabela `user_accounts` para credenciais/perfil, com vínculo opcional (`employee_id`) ao cadastro de funcionário.
+- **Risco reduzido:** mistura de responsabilidades entre dados cadastrais e autenticação; facilita controle por perfil e por dono (OWASP A01/A07).
+- **Evidência:** `V3__create_user_accounts.sql`, entidade `UserAccount`, enum `UserRole`.
+- **Limite:** ainda não há endpoints de autenticação; contas seed são apenas para desenvolvimento local.
+
+### 7. Hash de senha com Argon2id
+- **Decisão:** usar `Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8()` via `PasswordService`.
+- **Risco reduzido:** comprometimento de senhas em caso de vazamento do banco (OWASP A02/A07).
+- **Evidência:** `SecurityBeansConfig`, `PasswordService`, teste `PasswordServiceTest`.
+- **Limite:** parâmetros padrão são um ponto de partida; calibrar custo conforme ambiente de produção.
+
+### 8. Política mínima de senha
+- **Decisão:** exigir mínimo de 8 caracteres, com letras e números.
+- **Risco reduzido:** senhas fracas/triviais (OWASP A07).
+- **Evidência:** `PasswordService.validatePasswordPolicy()`.
+- **Limite:** política simples; pode evoluir para bloqueio de senhas comuns e verificação de comprometimento.
+
 ## Pendências (próximas semanas)
 
-- Hash de senha com Argon2/BCrypt (Semana 2).
-- JWT + refresh token rotativo + logout (Semana 2).
+- Login com JWT (access token) (Semana 2).
+- Refresh token rotativo + logout (Semana 2).
 - MFA TOTP, bloqueio por tentativas e rate limiting (Semana 3).
 - Autorização por perfil e por dono do registro (Semana 4).
 - Headers de segurança e testes de acesso indevido (Semana 5).

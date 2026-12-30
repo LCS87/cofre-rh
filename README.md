@@ -4,7 +4,7 @@ API de gestão de funcionários e folha de pagamento, construída com Java e Spr
 
 O projeto simula um sistema de RH com dados sensíveis (cadastro de funcionários e holerites). Esse contexto permite demonstrar, de forma prática, controles de segurança comuns em sistemas reais: autenticação forte, autorização por perfil e por dono do registro, proteção contra abuso de login, validação de entrada e rastreabilidade de decisões técnicas.
 
-> **Status:** base do projeto (Semana 1 do cronograma). A API de funcionários e holerites já roda localmente; os controles de autenticação/autorização serão implementados nas próximas etapas.
+> **Status:** base do projeto (Semanas 1 e início da 2). A API de funcionários e holerites já roda localmente; as credenciais foram modeladas e o hash de senha (Argon2id) já está implementado. Login/JWT/refresh serão implementados na sequência.
 
 ## Objetivos do projeto
 
@@ -13,7 +13,7 @@ O projeto simula um sistema de RH com dados sensíveis (cadastro de funcionário
 - Documentar controles, riscos, decisões e limites de forma transparente.
 - Evoluir o projeto em etapas pequenas, com testes e evidências.
 
-## O que já existe (Semana 1)
+## O que já existe
 
 - Projeto Spring Boot (Java 21, Maven).
 - PostgreSQL via Docker Compose.
@@ -22,13 +22,15 @@ O projeto simula um sistema de RH com dados sensíveis (cadastro de funcionário
 - Dados fictícios para desenvolvimento local.
 - Configuração por variáveis de ambiente (sem segredos no repositório).
 - Tratamento de erros sem exposição de stack trace.
+- Modelagem de credenciais (`user_accounts`) com perfis (`ADMIN`, `RH`, `GESTOR`, `FUNCIONARIO`) e vínculo opcional com funcionário.
+- Hash de senha com **Argon2id** (`spring-security-crypto` + BouncyCastle) e política mínima de senha.
 
 ## Roadmap (nível júnior)
 
 | Semana | Foco | Entrega prevista | Status |
 |---|---|---|---|
-| 1 | Base | Projeto, PostgreSQL, Flyway, entidades, dados fictícios e segredos em variáveis de ambiente | Concluída (base) |
-| 2 | Autenticação | Senhas com Argon2/BCrypt, login com JWT, refresh token rotativo e logout | Planejada |
+| 1 | Base | Projeto, PostgreSQL, Flyway, entidades, dados fictícios e segredos em variáveis de ambiente | Concluída |
+| 2 | Autenticação | Senhas com Argon2/BCrypt, login com JWT, refresh token rotativo e logout | Em andamento (credenciais + hash) |
 | 3 | Proteção do login | MFA com TOTP, bloqueio por tentativas e rate limiting | Planejada |
 | 4 | Autorização | Perfis admin/RH/gestor/funcionário, regra por dono do registro e matriz de permissões | Planejada |
 | 5 | Endurecimento e testes | Validação, erros seguros, headers de segurança e testes de acesso indevido | Planejada |
@@ -180,6 +182,8 @@ Os dados carregados pelo Flyway são **fictícios** e existem apenas para desenv
 | `ddl-auto: validate` + Flyway | O schema é controlado por migrações, não gerado automaticamente | Mudanças acidentais de schema/configuração insegura |
 | Usuário/senha do banco obrigatórios por ambiente | Evita credenciais hardcoded no código | Credenciais embutidas (OWASP A07/A05) |
 | Dependência `spring-boot-starter-validation` | Validação declarativa nos DTOs de entrada | Dados inválidos chegando à regra de negócio |
+| Hash de senha com Argon2id | Evita armazenar senha em texto ou com hash fraco | Exposição de credenciais em vazamento de banco (OWASP A02/A07) |
+| Política mínima de senha (tamanho + letras + números) | Reduz senhas triviais no cadastro/troca | Autenticação fraca (OWASP A07) |
 
 ## Mapeamento inicial: controles x OWASP Top 10
 
@@ -191,7 +195,7 @@ Os dados carregados pelo Flyway são **fictícios** e existem apenas para desenv
 | Validação de entrada (DTO + Bean Validation) | Implementado (base) | A03 Injection, A04 Insecure Design | Primeira camada; regras de negócio complementam |
 | Respostas de erro sem detalhes internos | Implementado (base) | A05 Security Misconfiguration | Handler global retorna mensagens seguras |
 | Migrações versionadas (Flyway) | Implementado (base) | A05 Security Misconfiguration | Mudanças de schema rastreáveis |
-| Senhas com Argon2/BCrypt | Planejado | A02 Cryptographic Failures, A07 Identification and Authentication Failures | Semana 2 |
+| Senhas com Argon2id (hash) | Implementado (início Semana 2) | A02 Cryptographic Failures, A07 Identification and Authentication Failures | `PasswordService` + `Argon2PasswordEncoder`; seed local usa hash fictício |
 | JWT + refresh token rotativo | Planejado | A07 Identification and Authentication Failures | Semana 2 |
 | MFA (TOTP) | Planejado | A07 Identification and Authentication Failures | Semana 3 |
 | Bloqueio por tentativas + rate limiting | Planejado | A07 Identification and Authentication Failures | Semana 3 |
