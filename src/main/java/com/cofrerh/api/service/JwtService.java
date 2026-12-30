@@ -19,9 +19,14 @@ public class JwtService {
     private final long accessTokenExpirationMinutes;
 
     public JwtService(
-            @Value("${app.security.jwt.secret:segredo-hardcoded-super-fraco-123456}") String secret,
+            @Value("${app.security.jwt.secret}") String secret,
             @Value("${app.security.jwt.access-token-expiration-minutes}") long accessTokenExpirationMinutes) {
-        // VULNERABILIDADE (demo): segredo padrão hardcoded/versionado (A02/A05)
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException("JWT_SECRET não configurado. Defina a variável de ambiente JWT_SECRET.");
+        }
+        if (secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException("JWT_SECRET deve ter pelo menos 32 bytes.");
+        }
         this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.accessTokenExpirationMinutes = accessTokenExpirationMinutes;
     }
