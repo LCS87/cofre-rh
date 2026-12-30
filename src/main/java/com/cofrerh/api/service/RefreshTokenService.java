@@ -46,12 +46,28 @@ public class RefreshTokenService {
         RefreshToken current = refreshTokenRepository.findByTokenHash(hashToken(rawRefreshToken))
                 .orElseThrow(() -> new UnauthorizedException("Refresh token inválido."));
 
+        if (current.isRevoked()) {
+            // Reuso de token revogado: invalida tokens ativos do usuário por segurança.
+            revokeAllActiveTokensForUser(current.getUserAccount().getId());
+            throw new UnauthorizedException("Refresh token inválido.");
+        }
+
         if (current.isExpired()) {
             throw new UnauthorizedException("Refresh token inválido.");
         }
 
-        // VULNERABILIDADE (demo): não revoga/rotaciona token antigo; aceita reuso (A07)
-        return new RotatedRefreshToken(current.getUserAccount(), rawRefreshToken);
+        String newRawToken = generateRawToken();
+        RefreshToken next = new RefreshToken();
+        next.setUserAccount(current.getUserAccount());
+        next.setTokenHash(hashToken(newRawToken));
+        next.setExpiresAt(LocalDateTime.now().plusDays(refreshTokenExpirationDays));
+        RefreshToken savedNext = refreshTokenRepository.save(next);
+
+        current.setRevokedAt(LocalDateTime.now());
+        current.setRevokeReason("ROTATED");
+        current.setReplacedByToken(savedNext);
+
+        return new RotatedRefreshToken(current.getUserAccount(), newRawToken);
     }
 
     @Transactional
