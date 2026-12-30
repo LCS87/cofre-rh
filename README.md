@@ -258,6 +258,16 @@ O repositório inclui workflows em `.github/workflows/`:
 
 > O pipeline mostra evidências de segurança automatizada. Ele não substitui revisão manual, modelagem de ameaças ou testes de autorização.
 
+## Relatórios de falha (AppSec)
+
+Relatórios controlados (ambiente de estudo) com vulnerabilidade, impacto e correção:
+
+- [`docs/failure-reports/01-idor-holerite.md`](docs/failure-reports/01-idor-holerite.md) — IDOR em holerite (A01). Branch: `lab/01-idor-holerite`.
+- [`docs/failure-reports/02-segredo-jwt-hardcoded.md`](docs/failure-reports/02-segredo-jwt-hardcoded.md) — segredo JWT hardcoded (A02/A05). Branch: `lab/02-jwt-secret-hardcoded`.
+- [`docs/failure-reports/03-refresh-token-sem-rotacao.md`](docs/failure-reports/03-refresh-token-sem-rotacao.md) — refresh token sem rotação (A07). Branch: `lab/03-refresh-sem-rotacao`.
+
+Cada branch contém um commit de vulnerabilidade (demo) e um commit de correção.
+
 ## Limites conhecidos (intencionais nesta etapa)
 
 - **Rate limit em memória:** funciona para instância única; em produção usar armazenamento compartilhado (Redis, gateway etc.).

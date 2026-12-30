@@ -151,8 +151,14 @@ Registro das decisões de segurança tomadas durante o desenvolvimento. O objeti
 - **Evidência:** `.github/workflows/ci.yml`, `codeql.yml`, `security.yml`, `.github/dependabot.yml`.
 - **Limite:** sem DAST e sem política de bloqueio avançada; pipeline é ponto de partida.
 
+## Relatórios de falha
+
+- `docs/failure-reports/01-idor-holerite.md` (A01, branch `lab/01-idor-holerite`)
+- `docs/failure-reports/02-segredo-jwt-hardcoded.md` (A02/A05, branch `lab/02-jwt-secret-hardcoded`)
+- `docs/failure-reports/03-refresh-token-sem-rotacao.md` (A07, branch `lab/03-refresh-sem-rotacao`)
+
 ## Pendências (próximas semanas)
 
-- Relatórios de falha (branch vulnerável → exploração → correção).
 - Front simples (Semana 6) e material de apresentação.
 - Aprofundar pipeline (DAST, política de merge, SBOM).
+- Opcional: criptografar segredo TOTP em repouso.
