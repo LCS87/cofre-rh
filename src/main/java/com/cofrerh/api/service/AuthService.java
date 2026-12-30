@@ -2,6 +2,7 @@ package com.cofrerh.api.service;
 
 import com.cofrerh.api.dto.LoginRequest;
 import com.cofrerh.api.dto.LoginResponse;
+import com.cofrerh.api.dto.RefreshTokenRequest;
 import com.cofrerh.api.exception.UnauthorizedException;
 import com.cofrerh.api.model.UserAccount;
 import com.cofrerh.api.model.UserAccountStatus;
@@ -20,16 +21,19 @@ public class AuthService {
     private final UserAccountRepository userAccountRepository;
     private final PasswordService passwordService;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
 
     public AuthService(UserAccountRepository userAccountRepository,
                        PasswordService passwordService,
-                       JwtService jwtService) {
+                       JwtService jwtService,
+                       RefreshTokenService refreshTokenService) {
         this.userAccountRepository = userAccountRepository;
         this.passwordService = passwordService;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public LoginResponse login(LoginRequest request) {
         String email = request.email().trim().toLowerCase();
         UserAccount user = userAccountRepository.findByEmail(email).orElse(null);
@@ -45,9 +49,33 @@ public class AuthService {
             throw new UnauthorizedException("Conta não está ativa. Contate o administrador.");
         }
 
-        String token = jwtService.generateAccessToken(user);
+        String accessToken = jwtService.generateAccessToken(user);
+        String refreshToken = refreshTokenService.createToken(user);
+        return buildResponse(user, accessToken, refreshToken);
+    }
+
+    @Transactional
+    public LoginResponse refresh(RefreshTokenRequest request) {
+        RefreshTokenService.RotatedRefreshToken rotated = refreshTokenService.rotate(request.refreshToken());
+        UserAccount user = rotated.userAccount();
+
+        if (user.getStatus() != UserAccountStatus.ACTIVE) {
+            throw new UnauthorizedException("Conta não está ativa. Contate o administrador.");
+        }
+
+        String accessToken = jwtService.generateAccessToken(user);
+        return buildResponse(user, accessToken, rotated.rawRefreshToken());
+    }
+
+    @Transactional
+    public void logout(RefreshTokenRequest request) {
+        refreshTokenService.revoke(request.refreshToken());
+    }
+
+    private LoginResponse buildResponse(UserAccount user, String accessToken, String refreshToken) {
         return new LoginResponse(
-                token,
+                accessToken,
+                refreshToken,
                 "Bearer",
                 jwtService.getAccessTokenExpirationSeconds(),
                 user.getId(),

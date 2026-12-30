@@ -72,9 +72,31 @@ Registro das decisões de segurança tomadas durante o desenvolvimento. O objeti
 - **Evidência:** `SecurityConfig`.
 - **Limite:** rotas de negócio ainda estão `permitAll` até implementação de RBAC/dono (Semana 4).
 
+## Semana 2 — Refresh token rotativo e logout (item 4)
+
+### 12. Refresh token opaco armazenado por hash
+- **Decisão:** gerar refresh token aleatório (alta entropia), devolver o valor bruto ao cliente apenas uma vez e persistir somente o hash SHA-256 no banco.
+- **Risco reduzido:** vazamento de tokens reutilizáveis caso o banco seja exposto (OWASP A02/A07).
+- **Evidência:** `V4__create_refresh_tokens.sql`, `RefreshTokenService`.
+
+### 13. Rotação de refresh token
+- **Decisão:** a cada `POST /api/auth/refresh`, o token atual é revogado e substituído por um novo; o token antigo não pode ser reutilizado.
+- **Risco reduzido:** reuso de refresh token roubado (OWASP A07).
+- **Evidência:** `AuthService.refresh()`, `RefreshTokenService.rotate()`, testes de rotação e rejeição.
+
+### 14. Revogação em caso de reuso detectado
+- **Decisão:** se um refresh token já revogado for apresentado novamente, o serviço revoga os tokens ativos do usuário (sinal de possível roubo/replay).
+- **Risco reduzido:** continuidade de sessão comprometida após roubo (OWASP A07).
+- **Evidência:** `RefreshTokenService.rotate()` + teste `shouldRejectRevokedTokenAndRevokeActiveSessions`.
+- **Limite:** estratégia simples por usuário; uma evolução seria família de tokens por dispositivo/sessão.
+
+### 15. Logout por revogação
+- **Decisão:** `POST /api/auth/logout` revoga o refresh token informado.
+- **Risco reduzido:** sessões ativas após saída do usuário (OWASP A07).
+- **Evidência:** `AuthController.logout()`, `AuthService.logout()`.
+
 ## Pendências (próximas semanas)
 
-- Refresh token rotativo + logout (Semana 2, item 4).
 - MFA TOTP, bloqueio por tentativas e rate limiting (Semana 3).
 - Autorização por perfil e por dono do registro (Semana 4).
 - Headers de segurança e testes de acesso indevido (Semana 5).

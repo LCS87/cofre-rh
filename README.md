@@ -4,7 +4,7 @@ API de gestão de funcionários e folha de pagamento, construída com Java e Spr
 
 O projeto simula um sistema de RH com dados sensíveis (cadastro de funcionários e holerites). Esse contexto permite demonstrar, de forma prática, controles de segurança comuns em sistemas reais: autenticação forte, autorização por perfil e por dono do registro, proteção contra abuso de login, validação de entrada e rastreabilidade de decisões técnicas.
 
-> **Status:** base do projeto (Semanas 1 e início da 2). A API de funcionários e holerites já roda localmente; credenciais, hash de senha (Argon2id) e login com JWT (access token) já estão implementados. Refresh token rotativo/logout serão implementados na sequência.
+> **Status:** base do projeto (Semanas 1 e 2 em andamento). A API de funcionários e holerites já roda localmente; credenciais, hash de senha (Argon2id), login com JWT e refresh token rotativo com logout já estão implementados.
 
 ## Objetivos do projeto
 
@@ -25,13 +25,14 @@ O projeto simula um sistema de RH com dados sensíveis (cadastro de funcionário
 - Modelagem de credenciais (`user_accounts`) com perfis (`ADMIN`, `RH`, `GESTOR`, `FUNCIONARIO`) e vínculo opcional com funcionário.
 - Hash de senha com **Argon2id** (`spring-security-crypto` + BouncyCastle) e política mínima de senha.
 - Login com **JWT** (access token curto) em `POST /api/auth/login`.
+- **Refresh token rotativo** (`POST /api/auth/refresh`) e **logout** (`POST /api/auth/logout`) com invalidação do token anterior.
 
 ## Roadmap (nível júnior)
 
 | Semana | Foco | Entrega prevista | Status |
 |---|---|---|---|
 | 1 | Base | Projeto, PostgreSQL, Flyway, entidades, dados fictícios e segredos em variáveis de ambiente | Concluída |
-| 2 | Autenticação | Senhas com Argon2/BCrypt, login com JWT, refresh token rotativo e logout | Em andamento (credenciais + hash + login JWT) |
+| 2 | Autenticação | Senhas com Argon2/BCrypt, login com JWT, refresh token rotativo e logout | Concluída (base) |
 | 3 | Proteção do login | MFA com TOTP, bloqueio por tentativas e rate limiting | Planejada |
 | 4 | Autorização | Perfis admin/RH/gestor/funcionário, regra por dono do registro e matriz de permissões | Planejada |
 | 5 | Endurecimento e testes | Validação, erros seguros, headers de segurança e testes de acesso indevido | Planejada |
@@ -140,7 +141,9 @@ curl http://localhost:8080/api/employees
 | DELETE | `/api/employees/{id}` | Remove funcionário |
 | GET | `/api/employees/{id}/payrolls` | Lista holerites do funcionário |
 | GET | `/api/payrolls/{id}` | Busca holerite por ID |
-| POST | `/api/auth/login` | Autentica usuário e retorna access token JWT |
+| POST | `/api/auth/login` | Autentica usuário e retorna access + refresh token |
+| POST | `/api/auth/refresh` | Rotaciona refresh token e retorna novo par de tokens |
+| POST | `/api/auth/logout` | Revoga refresh token (logout) |
 | GET | `/actuator/health` | Health check |
 
 ### Exemplo de criação de funcionário
@@ -188,6 +191,8 @@ Os dados carregados pelo Flyway são **fictícios** e existem apenas para desenv
 | Política mínima de senha (tamanho + letras + números) | Reduz senhas triviais no cadastro/troca | Autenticação fraca (OWASP A07) |
 | JWT com expiração curta e segredo externo | Limita janela de uso de token e evita segredo hardcoded | Sessão comprometida / segredo exposto (OWASP A02/A07) |
 | Resposta genérica em falha de login + hash dummy | Reduz enumeração de usuários por diferença de resposta/tempo | User enumeration (OWASP A07) |
+| Refresh token opaco com hash no banco | Evita expor token reutilizável em caso de vazamento do banco | Roubo/reuso de sessão (OWASP A07) |
+| Rotação e revogação de refresh token | Token antigo deixa de valer; reuso revoga sessões ativas do usuário | Reuso de token roubado (OWASP A07) |
 
 ## Mapeamento inicial: controles x OWASP Top 10
 
@@ -201,7 +206,7 @@ Os dados carregados pelo Flyway são **fictícios** e existem apenas para desenv
 | Migrações versionadas (Flyway) | Implementado (base) | A05 Security Misconfiguration | Mudanças de schema rastreáveis |
 | Senhas com Argon2id (hash) | Implementado (início Semana 2) | A02 Cryptographic Failures, A07 Identification and Authentication Failures | `PasswordService` + `Argon2PasswordEncoder`; seed local usa hash fictício |
 | JWT (access token) no login | Implementado (Semana 2) | A07 Identification and Authentication Failures | Token curto, assinado (HS256), segredo via env |
-| Refresh token rotativo + logout | Planejado | A07 Identification and Authentication Failures | Semana 2 (próximo) |
+| Refresh token rotativo + logout | Implementado (Semana 2) | A07 Identification and Authentication Failures | Refresh opaco, hash SHA-256 no banco, rotação e revogação |
 | MFA (TOTP) | Planejado | A07 Identification and Authentication Failures | Semana 3 |
 | Bloqueio por tentativas + rate limiting | Planejado | A07 Identification and Authentication Failures | Semana 3 |
 | Controle de acesso por perfil e dono do registro | Planejado | A01 Broken Access Control | Semana 4 (foco principal) |

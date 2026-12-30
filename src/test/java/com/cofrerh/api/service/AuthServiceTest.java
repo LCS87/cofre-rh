@@ -2,6 +2,7 @@ package com.cofrerh.api.service;
 
 import com.cofrerh.api.dto.LoginRequest;
 import com.cofrerh.api.dto.LoginResponse;
+import com.cofrerh.api.dto.RefreshTokenRequest;
 import com.cofrerh.api.exception.UnauthorizedException;
 import com.cofrerh.api.model.UserAccount;
 import com.cofrerh.api.model.UserAccountStatus;
@@ -34,29 +35,30 @@ class AuthServiceTest {
     @Mock
     private JwtService jwtService;
 
+    @Mock
+    private RefreshTokenService refreshTokenService;
+
     private AuthService authService;
 
     @BeforeEach
     void setUp() {
-        authService = new AuthService(userAccountRepository, passwordService, jwtService);
+        authService = new AuthService(userAccountRepository, passwordService, jwtService, refreshTokenService);
     }
 
     @Test
     void shouldLoginWithValidCredentials() {
-        UserAccount user = new UserAccount();
-        user.setEmail("admin@cofrerh.local");
-        user.setPasswordHash("hash");
-        user.setRole(UserRole.ADMIN);
-        user.setStatus(UserAccountStatus.ACTIVE);
+        UserAccount user = activeUser();
 
         when(userAccountRepository.findByEmail("admin@cofrerh.local")).thenReturn(Optional.of(user));
         when(passwordService.matches("Senha@123", "hash")).thenReturn(true);
         when(jwtService.generateAccessToken(user)).thenReturn("token.jwt");
         when(jwtService.getAccessTokenExpirationSeconds()).thenReturn(900L);
+        when(refreshTokenService.createToken(user)).thenReturn("refresh.raw");
 
         LoginResponse response = authService.login(new LoginRequest("admin@cofrerh.local", "Senha@123"));
 
         assertEquals("token.jwt", response.accessToken());
+        assertEquals("refresh.raw", response.refreshToken());
         assertEquals("Bearer", response.tokenType());
         assertEquals("ADMIN", response.role());
     }
@@ -70,16 +72,12 @@ class AuthServiceTest {
                 () -> authService.login(new LoginRequest("naoexiste@cofrerh.local", "Senha@123")));
 
         verify(jwtService, never()).generateAccessToken(any());
+        verify(refreshTokenService, never()).createToken(any());
     }
 
     @Test
     void shouldRejectWrongPassword() {
-        UserAccount user = new UserAccount();
-        user.setEmail("admin@cofrerh.local");
-        user.setPasswordHash("hash");
-        user.setRole(UserRole.ADMIN);
-        user.setStatus(UserAccountStatus.ACTIVE);
-
+        UserAccount user = activeUser();
         when(userAccountRepository.findByEmail("admin@cofrerh.local")).thenReturn(Optional.of(user));
         when(passwordService.matches("errada", "hash")).thenReturn(false);
 
@@ -89,10 +87,7 @@ class AuthServiceTest {
 
     @Test
     void shouldRejectInactiveAccount() {
-        UserAccount user = new UserAccount();
-        user.setEmail("admin@cofrerh.local");
-        user.setPasswordHash("hash");
-        user.setRole(UserRole.ADMIN);
+        UserAccount user = activeUser();
         user.setStatus(UserAccountStatus.BLOCKED);
 
         when(userAccountRepository.findByEmail("admin@cofrerh.local")).thenReturn(Optional.of(user));
@@ -102,5 +97,48 @@ class AuthServiceTest {
                 () -> authService.login(new LoginRequest("admin@cofrerh.local", "Senha@123")));
 
         verify(jwtService, never()).generateAccessToken(any());
+    }
+
+    @Test
+    void shouldRotateRefreshToken() {
+        UserAccount user = activeUser();
+        when(refreshTokenService.rotate("refresh.old"))
+                .thenReturn(new RefreshTokenService.RotatedRefreshToken(user, "refresh.new"));
+        when(jwtService.generateAccessToken(user)).thenReturn("access.new");
+        when(jwtService.getAccessTokenExpirationSeconds()).thenReturn(900L);
+
+        LoginResponse response = authService.refresh(new RefreshTokenRequest("refresh.old"));
+
+        assertEquals("access.new", response.accessToken());
+        assertEquals("refresh.new", response.refreshToken());
+    }
+
+    @Test
+    void shouldRejectRefreshForInactiveAccount() {
+        UserAccount user = activeUser();
+        user.setStatus(UserAccountStatus.INACTIVE);
+        when(refreshTokenService.rotate("refresh.old"))
+                .thenReturn(new RefreshTokenService.RotatedRefreshToken(user, "refresh.new"));
+
+        assertThrows(UnauthorizedException.class,
+                () -> authService.refresh(new RefreshTokenRequest("refresh.old")));
+
+        verify(jwtService, never()).generateAccessToken(any());
+    }
+
+    @Test
+    void shouldLogoutByRevokingRefreshToken() {
+        authService.logout(new RefreshTokenRequest("refresh.raw"));
+
+        verify(refreshTokenService).revoke("refresh.raw");
+    }
+
+    private UserAccount activeUser() {
+        UserAccount user = new UserAccount();
+        user.setEmail("admin@cofrerh.local");
+        user.setPasswordHash("hash");
+        user.setRole(UserRole.ADMIN);
+        user.setStatus(UserAccountStatus.ACTIVE);
+        return user;
     }
 }
