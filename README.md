@@ -4,7 +4,7 @@ API de gestão de funcionários e folha de pagamento, construída com Java e Spr
 
 O projeto simula um sistema de RH com dados sensíveis (cadastro de funcionários e holerites). Esse contexto permite demonstrar, de forma prática, controles de segurança comuns em sistemas reais: autenticação forte, autorização por perfil e por dono do registro, proteção contra abuso de login, validação de entrada e rastreabilidade de decisões técnicas.
 
-> **Status:** Semanas 1–3 implementadas (base + autenticação + proteção de login). A API já possui credenciais com hash Argon2id, JWT, refresh token rotativo, MFA (TOTP), bloqueio por tentativas e rate limiting no login.
+> **Status:** Semanas 1–4 implementadas (base + autenticação + proteção de login + autorização). A API já possui autenticação com JWT/refresh/MFA e controle de acesso por perfil e por dono do registro.
 
 ## Objetivos do projeto
 
@@ -28,6 +28,7 @@ O projeto simula um sistema de RH com dados sensíveis (cadastro de funcionário
 - **Refresh token rotativo** (`POST /api/auth/refresh`) e **logout** (`POST /api/auth/logout`) com invalidação do token anterior.
 - **MFA (TOTP)**: setup, confirmação e verificação de segundo fator no login.
 - **Proteção contra força bruta**: bloqueio temporário por tentativas inválidas e rate limiting no endpoint de login.
+- **Autorização por perfil e dono**: RBAC por rota + verificação de ownership para impedir acesso a dados de outro funcionário (anti-IDOR).
 
 ## Roadmap (nível júnior)
 
@@ -35,8 +36,8 @@ O projeto simula um sistema de RH com dados sensíveis (cadastro de funcionário
 |---|---|---|---|
 | 1 | Base | Projeto, PostgreSQL, Flyway, entidades, dados fictícios e segredos em variáveis de ambiente | Concluída |
 | 2 | Autenticação | Senhas com Argon2/BCrypt, login com JWT, refresh token rotativo e logout | Concluída |
-| 3 | Proteção do login | MFA com TOTP, bloqueio por tentativas e rate limiting | Concluída (base) |
-| 4 | Autorização | Perfis admin/RH/gestor/funcionário, regra por dono do registro e matriz de permissões | Planejada |
+| 3 | Proteção do login | MFA com TOTP, bloqueio por tentativas e rate limiting | Concluída |
+| 4 | Autorização | Perfis admin/RH/gestor/funcionário, regra por dono do registro e matriz de permissões | Concluída (base) |
 | 5 | Endurecimento e testes | Validação, erros seguros, headers de segurança e testes de acesso indevido | Planejada |
 | 6 | Front e apresentação | Telas de login/MFA/holerite, README final, diagrama e vídeo de demonstração | Planejada |
 
@@ -127,35 +128,58 @@ A API sobe por padrão em `http://localhost:8080`.
 
 ### 4) Verificação rápida
 
+Contas fictícias (seed local, senha de desenvolvimento: `Senha@123`): `admin@cofrerh.local` (ADMIN), `elisa.rocha@cofrerh.local` (RH), `diego.ferreira@cofrerh.local` (GESTOR), `bruno.lima@cofrerh.local` (FUNCIONARIO).
+
 ```bash
 curl http://localhost:8080/actuator/health
-curl http://localhost:8080/api/employees
+
+# login (admin de desenvolvimento)
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@cofrerh.local","password":"Senha@123"}'
+
+# usar o accessToken retornado
+curl http://localhost:8080/api/employees \
+  -H "Authorization: Bearer <ACCESS_TOKEN>"
 ```
 
-## Endpoints da base
+## Endpoints
 
-| Método | Rota | Descrição |
-|---|---|---|
-| GET | `/api/employees` | Lista funcionários |
-| GET | `/api/employees/{id}` | Busca funcionário por ID |
-| POST | `/api/employees` | Cadastra funcionário |
-| PUT | `/api/employees/{id}` | Atualiza funcionário |
-| DELETE | `/api/employees/{id}` | Remove funcionário |
-| GET | `/api/employees/{id}/payrolls` | Lista holerites do funcionário |
-| GET | `/api/payrolls/{id}` | Busca holerite por ID |
-| POST | `/api/auth/login` | Autentica usuário e retorna tokens (ou desafio MFA) |
-| POST | `/api/auth/refresh` | Rotaciona refresh token e retorna novo par de tokens |
-| POST | `/api/auth/logout` | Revoga refresh token (logout) |
-| POST | `/api/auth/mfa/setup` | Gera segredo/otpauth URI para TOTP (requer senha) |
-| POST | `/api/auth/mfa/confirm` | Confirma código TOTP e habilita MFA |
-| POST | `/api/auth/mfa/verify` | Valida desafio MFA + código TOTP e emite tokens |
-| GET | `/actuator/health` | Health check |
+| Método | Rota | Descrição | Acesso |
+|---|---|---|---|
+| GET | `/api/employees` | Lista funcionários | ADMIN, RH, GESTOR |
+| GET | `/api/employees/{id}` | Busca funcionário por ID | ADMIN, RH, GESTOR ou o próprio |
+| POST | `/api/employees` | Cadastra funcionário | ADMIN, RH |
+| PUT | `/api/employees/{id}` | Atualiza funcionário | ADMIN, RH |
+| DELETE | `/api/employees/{id}` | Remove funcionário | ADMIN, RH |
+| GET | `/api/employees/{id}/payrolls` | Lista holerites do funcionário | ADMIN, RH ou o próprio |
+| GET | `/api/payrolls/{id}` | Busca holerite por ID | ADMIN, RH ou o próprio |
+| POST | `/api/auth/login` | Autentica usuário e retorna tokens (ou desafio MFA) | Público |
+| POST | `/api/auth/refresh` | Rotaciona refresh token e retorna novo par de tokens | Público (token válido) |
+| POST | `/api/auth/logout` | Revoga refresh token (logout) | Público (token válido) |
+| POST | `/api/auth/mfa/setup` | Gera segredo/otpauth URI para TOTP (requer senha) | Público (requer credenciais) |
+| POST | `/api/auth/mfa/confirm` | Confirma código TOTP e habilita MFA | Público (requer credenciais) |
+| POST | `/api/auth/mfa/verify` | Valida desafio MFA + código TOTP e emite tokens | Público (challenge válido) |
+| GET | `/actuator/health` | Health check | Público |
 
-### Exemplo de criação de funcionário
+## Matriz de permissões (Semana 4)
+
+| Ação | ADMIN | RH | GESTOR | FUNCIONARIO |
+|---|:---:|:---:|:---:|:---:|
+| Listar funcionários | ✅ | ✅ | ✅ | ❌ |
+| Ver funcionário por ID | ✅ | ✅ | ✅ | Somente próprio |
+| Criar/editar/remover funcionário | ✅ | ✅ | ❌ | ❌ |
+| Listar holerites de um funcionário | ✅ | ✅ | Somente próprio | Somente próprio |
+| Ver holerite por ID | ✅ | ✅ | Somente próprio | Somente próprio |
+
+**Regra de dono (anti-IDOR):** mesmo autenticado, um usuário `FUNCIONARIO`/`GESTOR` não acessa holerite de outro funcionário ao trocar o ID na URL. A validação é feita no servidor (`AccessControlService`).
+
+### Exemplo de criação de funcionário (perfil ADMIN/RH)
 
 ```bash
 curl -X POST http://localhost:8080/api/employees \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <ACCESS_TOKEN_ADMIN_OU_RH>" \
   -d '{
     "name": "Marina Alves",
     "email": "marina.alves@cofrerh.local",
@@ -200,6 +224,7 @@ Os dados carregados pelo Flyway são **fictícios** e existem apenas para desenv
 | Rotação e revogação de refresh token | Token antigo deixa de valer; reuso revoga sessões ativas do usuário | Reuso de token roubado (OWASP A07) |
 | MFA com TOTP | Exige segundo fator para contas habilitadas | Tomada de conta por senha vazada (OWASP A07) |
 | Bloqueio por tentativas + rate limiting | Dificulta automação de brute force | Força bruta/credential stuffing (OWASP A07) |
+| RBAC por rota + validação de dono no servidor | Restringe ações por perfil e impede troca de ID (IDOR) | Acesso indevido a dados sensíveis (OWASP A01) |
 
 ## Mapeamento inicial: controles x OWASP Top 10
 
@@ -216,19 +241,19 @@ Os dados carregados pelo Flyway são **fictícios** e existem apenas para desenv
 | Refresh token rotativo + logout | Implementado (Semana 2) | A07 Identification and Authentication Failures | Refresh opaco, hash SHA-256 no banco, rotação e revogação |
 | MFA (TOTP) | Implementado (Semana 3) | A07 Identification and Authentication Failures | Setup/confirm/verify com TOTP (RFC 6238) |
 | Bloqueio por tentativas + rate limiting | Implementado (Semana 3) | A07 Identification and Authentication Failures | Lockout por falhas no banco + filtro de rate limit no login |
-| Controle de acesso por perfil e dono do registro | Planejado | A01 Broken Access Control | Semana 4 (foco principal) |
+| Controle de acesso por perfil e dono do registro (RBAC + anti-IDOR) | Implementado (Semana 4) | A01 Broken Access Control | SecurityConfig + `AccessControlService` |
 | Headers de segurança | Planejado | A05 Security Misconfiguration | Semana 5 |
-| Testes automatizados de acesso indevido | Planejado | A01 Broken Access Control | Semanas 4/5 |
+| Testes automatizados de acesso indevido | Implementado (base Semana 4) | A01 Broken Access Control | Testes de `AccessControlService`/`PayrollService` |
 | Pipeline DevSecOps (SAST/SCA/segredos) | Planejado | A06 Vulnerable and Outdated Components, A05 Security Misconfiguration | Após base de segurança |
 
 ## Limites conhecidos (intencionais nesta etapa)
 
-- **Autorização ainda não aplicada (RBAC/dono):** autenticação/MFA já existem, mas as rotas de negócio ainda estão liberadas temporariamente até a Semana 4.
 - **Rate limit em memória:** funciona para instância única; em produção usar armazenamento compartilhado (Redis, gateway etc.).
 - **Segredo TOTP armazenado em texto no banco (base de estudo):** evolução recomendada é criptografar em repouso com chave gerenciada.
+- **Modelo de "gestor" simplificado:** não há estrutura de time/departamento para escopo de gestão; gestor pode ver funcionários, mas só acessa o próprio holerite.
 - **Sem paginação/filtros avançados:** a listagem é simples para manter a base pequena.
 - **Sem front-end:** foco inicial na API e nos controles de segurança.
-- **Sem pipeline DevSecOps ainda:** será adicionado após a base de autenticação/autorização.
+- **Sem pipeline DevSecOps ainda:** próximo passo.
 - **Dados fictícios:** CPFs, nomes e salários são exemplos; não usar dados reais.
 
 ## Próximos passos

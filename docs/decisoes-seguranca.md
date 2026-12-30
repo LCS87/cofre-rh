@@ -114,8 +114,25 @@ Registro das decisões de segurança tomadas durante o desenvolvimento. O objeti
 - **Evidência:** `LoginRateLimitFilter`.
 - **Limite:** in-memory (instância única); para produção usar rate limit distribuído/gateway.
 
+## Semana 4 — Autorização por perfil e dono
+
+### 19. RBAC por rota
+- **Decisão:** exigir autenticação JWT para rotas de negócio e restringir operações administrativas de funcionários aos perfis `ADMIN` e `RH`.
+- **Risco reduzido:** acesso não autenticado e privilégio excessivo (OWASP A01/A07).
+- **Evidência:** `SecurityConfig`, `JwtAuthenticationFilter`.
+
+### 20. Regra de dono no servidor (anti-IDOR)
+- **Decisão:** validar no servidor se o usuário autenticado pode acessar o recurso solicitado; `FUNCIONARIO`/`GESTOR` só acessam o próprio holerite (e funcionário só o próprio cadastro).
+- **Risco reduzido:** IDOR/troca de ID para acessar salário de outro funcionário (OWASP A01).
+- **Evidência:** `AccessControlService`, checagem em `PayrollService`/`EmployeeController`, testes `AccessControlServiceTest` e `PayrollServiceTest`.
+
+### 21. Matriz de permissões explícita
+- **Decisão:** documentar matriz de acesso por perfil e manter testes cobrindo cenários negados.
+- **Risco reduzido:** regressão de autorização e ambiguidade de regra (OWASP A01).
+- **Evidência:** seção "Matriz de permissões" no README e testes automatizados.
+
 ## Pendências (próximas semanas)
 
-- Autorização por perfil e por dono do registro (Semana 4).
-- Headers de segurança e testes de acesso indevido (Semana 5).
+- Headers de segurança (Semana 5).
+- Testes de acesso indevido mais amplos/integrados (Semana 5).
 - Pipeline DevSecOps e relatórios de falhas (conforme cronograma).

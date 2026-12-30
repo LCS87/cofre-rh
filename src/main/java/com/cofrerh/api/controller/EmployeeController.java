@@ -3,6 +3,7 @@ package com.cofrerh.api.controller;
 import com.cofrerh.api.dto.EmployeeRequest;
 import com.cofrerh.api.dto.EmployeeResponse;
 import com.cofrerh.api.dto.PayrollResponse;
+import com.cofrerh.api.service.AccessControlService;
 import com.cofrerh.api.service.EmployeeService;
 import com.cofrerh.api.service.PayrollService;
 import jakarta.validation.Valid;
@@ -26,10 +27,12 @@ public class EmployeeController {
 
     private final EmployeeService employeeService;
     private final PayrollService payrollService;
+    private final AccessControlService accessControlService;
 
-    public EmployeeController(EmployeeService employeeService, PayrollService payrollService) {
+    public EmployeeController(EmployeeService employeeService, PayrollService payrollService, AccessControlService accessControlService) {
         this.employeeService = employeeService;
         this.payrollService = payrollService;
+        this.accessControlService = accessControlService;
     }
 
     @GetMapping
@@ -39,6 +42,7 @@ public class EmployeeController {
 
     @GetMapping("/{id}")
     public ResponseEntity<EmployeeResponse> getById(@PathVariable Long id) {
+        accessControlService.requireEmployeeReadAccess(id);
         return ResponseEntity.ok(employeeService.findById(id));
     }
 
