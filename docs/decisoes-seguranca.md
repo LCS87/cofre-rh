@@ -143,8 +143,16 @@ Registro das decisões de segurança tomadas durante o desenvolvimento. O objeti
 - **Risco reduzido:** regressão de controle de acesso (OWASP A01).
 - **Evidência:** `EmployeeAuthorizationTest`.
 
+## Pipeline DevSecOps (base)
+
+### 24. Automação de segurança no CI
+- **Decisão:** adicionar GitHub Actions para build/testes, CodeQL (SAST), Gitleaks (segredos) e dependency review/Dependabot.
+- **Risco reduzido:** regressões, segredos versionados e dependências vulneráveis (OWASP A06/A05).
+- **Evidência:** `.github/workflows/ci.yml`, `codeql.yml`, `security.yml`, `.github/dependabot.yml`.
+- **Limite:** sem DAST e sem política de bloqueio avançada; pipeline é ponto de partida.
+
 ## Pendências (próximas semanas)
 
-- Pipeline DevSecOps (SAST/SCA/segredos) e evidências.
 - Relatórios de falha (branch vulnerável → exploração → correção).
 - Front simples (Semana 6) e material de apresentação.
+- Aprofundar pipeline (DAST, política de merge, SBOM).

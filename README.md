@@ -245,7 +245,18 @@ Os dados carregados pelo Flyway são **fictícios** e existem apenas para desenv
 | Controle de acesso por perfil e dono do registro (RBAC + anti-IDOR) | Implementado (Semana 4) | A01 Broken Access Control | SecurityConfig + `AccessControlService` |
 | Headers de segurança (CSP, HSTS, no-referrer, frame deny etc.) | Implementado (Semana 5) | A05 Security Misconfiguration | `SecurityConfig.headers()` |
 | Testes automatizados de acesso indevido | Implementado (base Semana 4) | A01 Broken Access Control | Testes de `AccessControlService`/`PayrollService` |
-| Pipeline DevSecOps (SAST/SCA/segredos) | Planejado | A06 Vulnerable and Outdated Components, A05 Security Misconfiguration | Após base de segurança |
+| Pipeline DevSecOps (SAST/SCA/segredos) | Implementado (base) | A06 Vulnerable and Outdated Components, A05 Security Misconfiguration | GitHub Actions: CI, CodeQL, Gitleaks, dependency review, Dependabot |
+
+## Pipeline DevSecOps (GitHub Actions)
+
+O repositório inclui workflows em `.github/workflows/`:
+
+- **CI** (`ci.yml`): build e testes (`mvn -B verify`) em push/PR.
+- **CodeQL** (`codeql.yml`): análise estática (SAST) para Java.
+- **Security Checks** (`security.yml`): scan de segredos (Gitleaks) e dependency review em PRs.
+- **Dependabot** (`.github/dependabot.yml`): atualizações semanais para Maven e GitHub Actions.
+
+> O pipeline mostra evidências de segurança automatizada. Ele não substitui revisão manual, modelagem de ameaças ou testes de autorização.
 
 ## Limites conhecidos (intencionais nesta etapa)
 
@@ -254,7 +265,7 @@ Os dados carregados pelo Flyway são **fictícios** e existem apenas para desenv
 - **Modelo de "gestor" simplificado:** não há estrutura de time/departamento para escopo de gestão; gestor pode ver funcionários, mas só acessa o próprio holerite.
 - **Sem paginação/filtros avançados:** a listagem é simples para manter a base pequena.
 - **Sem front-end:** foco inicial na API e nos controles de segurança.
-- **Sem pipeline DevSecOps ainda:** próximo passo.
+- **Pipeline DevSecOps é base:** há CI/SAST/secret scan/dependency review; falta aprofundar políticas de bloqueio e DAST.
 - **Dados fictícios:** CPFs, nomes e salários são exemplos; não usar dados reais.
 
 ## Próximos passos
