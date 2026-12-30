@@ -131,8 +131,20 @@ Registro das decisões de segurança tomadas durante o desenvolvimento. O objeti
 - **Risco reduzido:** regressão de autorização e ambiguidade de regra (OWASP A01).
 - **Evidência:** seção "Matriz de permissões" no README e testes automatizados.
 
+## Semana 5 — Endurecimento e testes
+
+### 22. Headers de segurança
+- **Decisão:** configurar headers defensivos (CSP restritiva, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, Referrer-Policy, Permissions-Policy, HSTS).
+- **Risco reduzido:** hardening insuficiente/configuração insegura (OWASP A05).
+- **Evidência:** `SecurityConfig`.
+
+### 23. Testes de autorização na camada web
+- **Decisão:** testar a matriz de permissões com MockMvc + JWT real, cobrindo 401/403/200.
+- **Risco reduzido:** regressão de controle de acesso (OWASP A01).
+- **Evidência:** `EmployeeAuthorizationTest`.
+
 ## Pendências (próximas semanas)
 
-- Headers de segurança (Semana 5).
-- Testes de acesso indevido mais amplos/integrados (Semana 5).
-- Pipeline DevSecOps e relatórios de falhas (conforme cronograma).
+- Pipeline DevSecOps (SAST/SCA/segredos) e evidências.
+- Relatórios de falha (branch vulnerável → exploração → correção).
+- Front simples (Semana 6) e material de apresentação.

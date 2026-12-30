@@ -4,7 +4,7 @@ API de gestão de funcionários e folha de pagamento, construída com Java e Spr
 
 O projeto simula um sistema de RH com dados sensíveis (cadastro de funcionários e holerites). Esse contexto permite demonstrar, de forma prática, controles de segurança comuns em sistemas reais: autenticação forte, autorização por perfil e por dono do registro, proteção contra abuso de login, validação de entrada e rastreabilidade de decisões técnicas.
 
-> **Status:** Semanas 1–4 implementadas (base + autenticação + proteção de login + autorização). A API já possui autenticação com JWT/refresh/MFA e controle de acesso por perfil e por dono do registro.
+> **Status:** Semanas 1–5 (base técnica) implementadas: API, autenticação (JWT + refresh rotativo + MFA), proteção de login, autorização por perfil/dono e endurecimento inicial com testes de autorização.
 
 ## Objetivos do projeto
 
@@ -29,6 +29,7 @@ O projeto simula um sistema de RH com dados sensíveis (cadastro de funcionário
 - **MFA (TOTP)**: setup, confirmação e verificação de segundo fator no login.
 - **Proteção contra força bruta**: bloqueio temporário por tentativas inválidas e rate limiting no endpoint de login.
 - **Autorização por perfil e dono**: RBAC por rota + verificação de ownership para impedir acesso a dados de outro funcionário (anti-IDOR).
+- **Headers de segurança** e testes automatizados de autorização (MockMvc) cobrindo cenários da matriz.
 
 ## Roadmap (nível júnior)
 
@@ -38,7 +39,7 @@ O projeto simula um sistema de RH com dados sensíveis (cadastro de funcionário
 | 2 | Autenticação | Senhas com Argon2/BCrypt, login com JWT, refresh token rotativo e logout | Concluída |
 | 3 | Proteção do login | MFA com TOTP, bloqueio por tentativas e rate limiting | Concluída |
 | 4 | Autorização | Perfis admin/RH/gestor/funcionário, regra por dono do registro e matriz de permissões | Concluída (base) |
-| 5 | Endurecimento e testes | Validação, erros seguros, headers de segurança e testes de acesso indevido | Planejada |
+| 5 | Endurecimento e testes | Validação, erros seguros, headers de segurança e testes de acesso indevido | Concluída (base) |
 | 6 | Front e apresentação | Telas de login/MFA/holerite, README final, diagrama e vídeo de demonstração | Planejada |
 
 ## Arquitetura (base atual)
@@ -242,7 +243,7 @@ Os dados carregados pelo Flyway são **fictícios** e existem apenas para desenv
 | MFA (TOTP) | Implementado (Semana 3) | A07 Identification and Authentication Failures | Setup/confirm/verify com TOTP (RFC 6238) |
 | Bloqueio por tentativas + rate limiting | Implementado (Semana 3) | A07 Identification and Authentication Failures | Lockout por falhas no banco + filtro de rate limit no login |
 | Controle de acesso por perfil e dono do registro (RBAC + anti-IDOR) | Implementado (Semana 4) | A01 Broken Access Control | SecurityConfig + `AccessControlService` |
-| Headers de segurança | Planejado | A05 Security Misconfiguration | Semana 5 |
+| Headers de segurança (CSP, HSTS, no-referrer, frame deny etc.) | Implementado (Semana 5) | A05 Security Misconfiguration | `SecurityConfig.headers()` |
 | Testes automatizados de acesso indevido | Implementado (base Semana 4) | A01 Broken Access Control | Testes de `AccessControlService`/`PayrollService` |
 | Pipeline DevSecOps (SAST/SCA/segredos) | Planejado | A06 Vulnerable and Outdated Components, A05 Security Misconfiguration | Após base de segurança |
 
