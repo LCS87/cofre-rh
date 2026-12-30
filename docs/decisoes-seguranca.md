@@ -52,10 +52,29 @@ Registro das decisões de segurança tomadas durante o desenvolvimento. O objeti
 - **Evidência:** `PasswordService.validatePasswordPolicy()`.
 - **Limite:** política simples; pode evoluir para bloqueio de senhas comuns e verificação de comprometimento.
 
+## Semana 2 — Login com JWT (item 3)
+
+### 9. Access token JWT curto
+- **Decisão:** emitir JWT assinado (HS256) com expiração curta (padrão 15 min), contendo `sub` (e-mail), `role`, `uid` e `employeeId` quando existir.
+- **Risco reduzido:** sessão longa/sem controle e segredo de assinatura exposto (OWASP A02/A07).
+- **Evidência:** `JwtService`, `AuthController` (`POST /api/auth/login`), configuração `JWT_SECRET`/`JWT_ACCESS_TOKEN_EXPIRATION_MINUTES`.
+- **Limite:** segredo HS256 é compartilhado; em cenários maiores considerar rotação de chave/algoritmo assimétrico.
+
+### 10. Falha de login sem enumeração de usuário
+- **Decisão:** retornar mensagem genérica (`Credenciais inválidas`) para e-mail inexistente ou senha incorreta; executar verificação com hash dummy quando usuário não existe.
+- **Risco reduzido:** enumeração de contas por resposta/tempo (OWASP A07).
+- **Evidência:** `AuthService` + teste de e-mail inexistente.
+- **Limite:** mitigação básica; rate limiting e bloqueio por tentativas virão na Semana 3.
+
+### 11. Spring Security em modo stateless (base)
+- **Decisão:** habilitar `spring-boot-starter-security` com sessão stateless, CSRF desabilitado para API, e rotas liberadas temporariamente até a Semana 4.
+- **Risco reduzido:** configuração padrão acidental (form login/session) e preparação para autorização futura (OWASP A05).
+- **Evidência:** `SecurityConfig`.
+- **Limite:** rotas de negócio ainda estão `permitAll` até implementação de RBAC/dono (Semana 4).
+
 ## Pendências (próximas semanas)
 
-- Login com JWT (access token) (Semana 2).
-- Refresh token rotativo + logout (Semana 2).
+- Refresh token rotativo + logout (Semana 2, item 4).
 - MFA TOTP, bloqueio por tentativas e rate limiting (Semana 3).
 - Autorização por perfil e por dono do registro (Semana 4).
 - Headers de segurança e testes de acesso indevido (Semana 5).
