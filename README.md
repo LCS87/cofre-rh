@@ -4,7 +4,7 @@ API de gestão de funcionários e folha de pagamento, construída com Java e Spr
 
 O projeto simula um sistema de RH com dados sensíveis (cadastro de funcionários e holerites). Esse contexto permite demonstrar, de forma prática, controles de segurança comuns em sistemas reais: autenticação forte, autorização por perfil e por dono do registro, proteção contra abuso de login, validação de entrada e rastreabilidade de decisões técnicas.
 
-> **Status:** base do projeto (Semanas 1 e 2 em andamento). A API de funcionários e holerites já roda localmente; credenciais, hash de senha (Argon2id), login com JWT e refresh token rotativo com logout já estão implementados.
+> **Status:** Semanas 1–3 implementadas (base + autenticação + proteção de login). A API já possui credenciais com hash Argon2id, JWT, refresh token rotativo, MFA (TOTP), bloqueio por tentativas e rate limiting no login.
 
 ## Objetivos do projeto
 
@@ -26,14 +26,16 @@ O projeto simula um sistema de RH com dados sensíveis (cadastro de funcionário
 - Hash de senha com **Argon2id** (`spring-security-crypto` + BouncyCastle) e política mínima de senha.
 - Login com **JWT** (access token curto) em `POST /api/auth/login`.
 - **Refresh token rotativo** (`POST /api/auth/refresh`) e **logout** (`POST /api/auth/logout`) com invalidação do token anterior.
+- **MFA (TOTP)**: setup, confirmação e verificação de segundo fator no login.
+- **Proteção contra força bruta**: bloqueio temporário por tentativas inválidas e rate limiting no endpoint de login.
 
 ## Roadmap (nível júnior)
 
 | Semana | Foco | Entrega prevista | Status |
 |---|---|---|---|
 | 1 | Base | Projeto, PostgreSQL, Flyway, entidades, dados fictícios e segredos em variáveis de ambiente | Concluída |
-| 2 | Autenticação | Senhas com Argon2/BCrypt, login com JWT, refresh token rotativo e logout | Concluída (base) |
-| 3 | Proteção do login | MFA com TOTP, bloqueio por tentativas e rate limiting | Planejada |
+| 2 | Autenticação | Senhas com Argon2/BCrypt, login com JWT, refresh token rotativo e logout | Concluída |
+| 3 | Proteção do login | MFA com TOTP, bloqueio por tentativas e rate limiting | Concluída (base) |
 | 4 | Autorização | Perfis admin/RH/gestor/funcionário, regra por dono do registro e matriz de permissões | Planejada |
 | 5 | Endurecimento e testes | Validação, erros seguros, headers de segurança e testes de acesso indevido | Planejada |
 | 6 | Front e apresentação | Telas de login/MFA/holerite, README final, diagrama e vídeo de demonstração | Planejada |
@@ -141,9 +143,12 @@ curl http://localhost:8080/api/employees
 | DELETE | `/api/employees/{id}` | Remove funcionário |
 | GET | `/api/employees/{id}/payrolls` | Lista holerites do funcionário |
 | GET | `/api/payrolls/{id}` | Busca holerite por ID |
-| POST | `/api/auth/login` | Autentica usuário e retorna access + refresh token |
+| POST | `/api/auth/login` | Autentica usuário e retorna tokens (ou desafio MFA) |
 | POST | `/api/auth/refresh` | Rotaciona refresh token e retorna novo par de tokens |
 | POST | `/api/auth/logout` | Revoga refresh token (logout) |
+| POST | `/api/auth/mfa/setup` | Gera segredo/otpauth URI para TOTP (requer senha) |
+| POST | `/api/auth/mfa/confirm` | Confirma código TOTP e habilita MFA |
+| POST | `/api/auth/mfa/verify` | Valida desafio MFA + código TOTP e emite tokens |
 | GET | `/actuator/health` | Health check |
 
 ### Exemplo de criação de funcionário
@@ -193,6 +198,8 @@ Os dados carregados pelo Flyway são **fictícios** e existem apenas para desenv
 | Resposta genérica em falha de login + hash dummy | Reduz enumeração de usuários por diferença de resposta/tempo | User enumeration (OWASP A07) |
 | Refresh token opaco com hash no banco | Evita expor token reutilizável em caso de vazamento do banco | Roubo/reuso de sessão (OWASP A07) |
 | Rotação e revogação de refresh token | Token antigo deixa de valer; reuso revoga sessões ativas do usuário | Reuso de token roubado (OWASP A07) |
+| MFA com TOTP | Exige segundo fator para contas habilitadas | Tomada de conta por senha vazada (OWASP A07) |
+| Bloqueio por tentativas + rate limiting | Dificulta automação de brute force | Força bruta/credential stuffing (OWASP A07) |
 
 ## Mapeamento inicial: controles x OWASP Top 10
 
@@ -207,8 +214,8 @@ Os dados carregados pelo Flyway são **fictícios** e existem apenas para desenv
 | Senhas com Argon2id (hash) | Implementado (início Semana 2) | A02 Cryptographic Failures, A07 Identification and Authentication Failures | `PasswordService` + `Argon2PasswordEncoder`; seed local usa hash fictício |
 | JWT (access token) no login | Implementado (Semana 2) | A07 Identification and Authentication Failures | Token curto, assinado (HS256), segredo via env |
 | Refresh token rotativo + logout | Implementado (Semana 2) | A07 Identification and Authentication Failures | Refresh opaco, hash SHA-256 no banco, rotação e revogação |
-| MFA (TOTP) | Planejado | A07 Identification and Authentication Failures | Semana 3 |
-| Bloqueio por tentativas + rate limiting | Planejado | A07 Identification and Authentication Failures | Semana 3 |
+| MFA (TOTP) | Implementado (Semana 3) | A07 Identification and Authentication Failures | Setup/confirm/verify com TOTP (RFC 6238) |
+| Bloqueio por tentativas + rate limiting | Implementado (Semana 3) | A07 Identification and Authentication Failures | Lockout por falhas no banco + filtro de rate limit no login |
 | Controle de acesso por perfil e dono do registro | Planejado | A01 Broken Access Control | Semana 4 (foco principal) |
 | Headers de segurança | Planejado | A05 Security Misconfiguration | Semana 5 |
 | Testes automatizados de acesso indevido | Planejado | A01 Broken Access Control | Semanas 4/5 |
@@ -216,7 +223,9 @@ Os dados carregados pelo Flyway são **fictícios** e existem apenas para desenv
 
 ## Limites conhecidos (intencionais nesta etapa)
 
-- **Sem autenticação/autorização ainda:** a API está aberta para facilitar a construção da base. Esse é o principal risco atual e será tratado nas Semanas 2 a 4.
+- **Autorização ainda não aplicada (RBAC/dono):** autenticação/MFA já existem, mas as rotas de negócio ainda estão liberadas temporariamente até a Semana 4.
+- **Rate limit em memória:** funciona para instância única; em produção usar armazenamento compartilhado (Redis, gateway etc.).
+- **Segredo TOTP armazenado em texto no banco (base de estudo):** evolução recomendada é criptografar em repouso com chave gerenciada.
 - **Sem paginação/filtros avançados:** a listagem é simples para manter a base pequena.
 - **Sem front-end:** foco inicial na API e nos controles de segurança.
 - **Sem pipeline DevSecOps ainda:** será adicionado após a base de autenticação/autorização.

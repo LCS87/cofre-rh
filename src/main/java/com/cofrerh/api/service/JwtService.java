@@ -38,6 +38,7 @@ public class JwtService {
         var builder = Jwts.builder()
                 .subject(user.getEmail())
                 .claim("role", user.getRole().name())
+                .claim("purpose", "access")
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiresAt))
                 .signWith(secretKey);
@@ -50,6 +51,29 @@ public class JwtService {
         }
 
         return builder.compact();
+    }
+
+    public String generateMfaChallengeToken(UserAccount user) {
+        Instant now = Instant.now();
+        Instant expiresAt = now.plusSeconds(5 * 60);
+
+        return Jwts.builder()
+                .subject(user.getEmail())
+                .claim("purpose", "mfa_challenge")
+                .claim("uid", user.getId())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(expiresAt))
+                .signWith(secretKey)
+                .compact();
+    }
+
+    public String extractMfaChallengeEmail(String token) {
+        Claims claims = parseAndValidate(token);
+        Object purpose = claims.get("purpose");
+        if (!"mfa_challenge".equals(purpose)) {
+            throw new IllegalArgumentException("Token inválido para verificação MFA.");
+        }
+        return claims.getSubject();
     }
 
     public Claims parseAndValidate(String token) {

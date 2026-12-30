@@ -95,8 +95,27 @@ Registro das decisões de segurança tomadas durante o desenvolvimento. O objeti
 - **Risco reduzido:** sessões ativas após saída do usuário (OWASP A07).
 - **Evidência:** `AuthController.logout()`, `AuthService.logout()`.
 
+## Semana 3 — Proteção do login (MFA, lockout e rate limit)
+
+### 16. MFA com TOTP
+- **Decisão:** suportar TOTP (RFC 6238) com setup/confirm/verify; quando MFA está habilitado, o login com senha retorna desafio MFA e só emite tokens após código válido.
+- **Risco reduzido:** tomada de conta por senha comprometida (OWASP A07).
+- **Evidência:** `TotpService`, endpoints `/api/auth/mfa/setup|confirm|verify`, testes de MFA.
+- **Limite:** segredo TOTP fica armazenado no banco (base de estudo); em produção, criptografar em repouso.
+
+### 17. Bloqueio por tentativas inválidas
+- **Decisão:** contabilizar falhas de autenticação por conta e bloquear temporariamente após limite configurável (`max-failed-attempts`, `lock-minutes`).
+- **Risco reduzido:** força bruta/credential stuffing (OWASP A07).
+- **Evidência:** campos `failed_login_attempts`/`locked_until` em `user_accounts`, `AuthService`, testes de lockout.
+
+### 18. Rate limiting no login
+- **Decisão:** limitar requisições por IP para `/api/auth/login` e `/api/auth/mfa/verify` (janela em memória).
+- **Risco reduzido:** automação de tentativas de login (OWASP A07).
+- **Evidência:** `LoginRateLimitFilter`.
+- **Limite:** in-memory (instância única); para produção usar rate limit distribuído/gateway.
+
 ## Pendências (próximas semanas)
 
-- MFA TOTP, bloqueio por tentativas e rate limiting (Semana 3).
 - Autorização por perfil e por dono do registro (Semana 4).
 - Headers de segurança e testes de acesso indevido (Semana 5).
+- Pipeline DevSecOps e relatórios de falhas (conforme cronograma).
